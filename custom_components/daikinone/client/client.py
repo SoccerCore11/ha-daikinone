@@ -67,6 +67,14 @@ class DaikinOne:
             body={"mode": mode.value},
         )
 
+    async def set_thermostat_away_mode(self, thermostat_id: str, away: bool) -> None:
+        """Set the thermostat's native away mode."""
+        await self._transport.request(
+            url=f"{DAIKIN_API_URL_DEVICE_DATA}/{thermostat_id}",
+            method="PUT",
+            body={"geofencingAway": away},
+        )
+
     async def set_thermostat_home_set_points(
         self,
         thermostat_id: str,

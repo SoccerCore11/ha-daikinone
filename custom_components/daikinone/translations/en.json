@@ -18,11 +18,6 @@
     "climate": {
       "daikinone_thermostat": {
         "state_attributes": {
-          "preset_mode": {
-            "state": {
-              "emergency_heat": "Emergency heat"
-            }
-          },
           "fan_mode": {
             "state": {
               "always_on": "Always on",
@@ -30,6 +25,11 @@
             }
           }
         }
+      }
+    },
+    "switch": {
+      "emergency_heat": {
+        "name": "Emergency heat"
       }
     }
   }

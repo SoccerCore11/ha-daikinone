@@ -12,6 +12,8 @@ from homeassistant.components.climate.const import (
     ATTR_TARGET_TEMP_LOW,
     ATTR_TARGET_TEMP_HIGH,
     FAN_OFF,
+    PRESET_AWAY,
+    PRESET_NONE,
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import UnitOfTemperature, ATTR_TEMPERATURE
@@ -50,11 +52,6 @@ async def async_setup_entry(
     ]
 
     async_add_entities(entities, True)
-
-
-class DaikinOneThermostatPresetMode(Enum):
-    NONE = "none"
-    EMERGENCY_HEAT = "emergency_heat"
 
 
 class DaikinOneThermostatFanMode(Enum):
@@ -106,14 +103,12 @@ class DaikinOneThermostat(DaikinOneEntity[DaikinThermostat], ClimateEntity):
         self._attr_target_temperature_low = None
         self._attr_target_temperature_high = None
 
-        # Set up preset modes based on thermostat capabilities. The preset climate feature will only be
-        # enabled if at least one preset is detected as supported.
-        self._attr_preset_modes = [DaikinOneThermostatPresetMode.NONE.value]
+        self._attr_preset_modes = [PRESET_NONE]
         self._attr_preset_mode = None
 
-        if DaikinThermostatCapability.EMERGENCY_HEAT in self._device.capabilities:
+        if self._device.away_mode is not None:
             self._attr_supported_features |= ClimateEntityFeature.PRESET_MODE
-            self._attr_preset_modes += [DaikinOneThermostatPresetMode.EMERGENCY_HEAT.value]
+            self._attr_preset_modes += [PRESET_AWAY]
 
     def get_hvac_modes(self) -> list[HVACMode]:
         modes: list[HVACMode] = []
@@ -166,25 +161,21 @@ class DaikinOneThermostat(DaikinOneEntity[DaikinThermostat], ClimateEntity):
             check=lambda t: t.mode == target_mode,
         )
 
-    async def async_set_preset_mode(self, preset_mode: str):
+    async def async_set_preset_mode(self, preset_mode: str) -> None:
         """Set new target preset mode."""
-        match preset_mode:
-            case DaikinOneThermostatPresetMode.EMERGENCY_HEAT.value:
-                await self.set_thermostat_mode(DaikinThermostatMode.AUX_HEAT)
+        if self._device.away_mode is None or preset_mode not in (PRESET_NONE, PRESET_AWAY):
+            raise ValueError(f"Attempted to set unsupported preset mode: {preset_mode}")
 
-            case DaikinOneThermostatPresetMode.NONE.value:
-                match self._device.mode:
-                    # turning off emergency heat should set the thermostat mode to heat
-                    case DaikinThermostatMode.AUX_HEAT:
-                        await self.set_thermostat_mode(DaikinThermostatMode.HEAT)
+        away = preset_mode == PRESET_AWAY
 
-                    # any other thermostat mode should already be "none", and if its not,
-                    # we don't need to do anything
-                    case _:
-                        pass
+        def update(t: DaikinThermostat) -> None:
+            t.away_mode = away
 
-            case _:
-                raise ValueError(f"Attempted to set unsupported preset mode: {preset_mode}")
+        await self.update_state_optimistically(
+            operation=lambda: self._data.daikin.set_thermostat_away_mode(self._device.id, away),
+            optimistic_update=update,
+            check=lambda t: t.away_mode == away,
+        )
 
     async def async_set_temperature(self, **kwargs: float) -> None:
         """Set new target temperature(s)."""
@@ -297,7 +288,9 @@ class DaikinOneThermostat(DaikinOneEntity[DaikinThermostat], ClimateEntity):
         self._attr_current_humidity = self._device.indoor_humidity
 
         # hvac current mode and preset
-        self._attr_preset_mode = DaikinOneThermostatPresetMode.NONE.value
+        self._attr_preset_mode = (
+            None if self._device.away_mode is None else PRESET_AWAY if self._device.away_mode else PRESET_NONE
+        )
         match self._device.mode:
             case DaikinThermostatMode.AUTO:
                 self._attr_hvac_mode = HVACMode.HEAT_COOL
@@ -307,7 +300,6 @@ class DaikinOneThermostat(DaikinOneEntity[DaikinThermostat], ClimateEntity):
                 self._attr_hvac_mode = HVACMode.COOL
             case DaikinThermostatMode.AUX_HEAT:
                 self._attr_hvac_mode = HVACMode.HEAT
-                self._attr_preset_mode = DaikinOneThermostatPresetMode.EMERGENCY_HEAT.value
             case DaikinThermostatMode.OFF:
                 self._attr_hvac_mode = HVACMode.OFF
 

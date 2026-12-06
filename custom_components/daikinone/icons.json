@@ -3,11 +3,6 @@
     "climate": {
       "daikinone_thermostat": {
         "state_attributes": {
-          "preset_mode": {
-            "state": {
-              "emergency_heat": "mdi:fire-alert"
-            }
-          },
           "fan_mode": {
             "state": {
               "always_on": "mdi:fan",
@@ -15,6 +10,11 @@
             }
           }
         }
+      }
+    },
+    "switch": {
+      "emergency_heat": {
+        "default": "mdi:fire-alert"
       }
     }
   }

@@ -20,7 +20,9 @@ A custom component for Home Assistant to integrate with Daikin One+ smart HVAC s
 ## Features
 
 - Controllable climate entities for each thermostat
-- All HVAC modes supported by the Daikin One+ system, including Emergency Heat
+- All HVAC modes supported by the Daikin One+ system
+- Native Away climate preset, synchronized with the Daikin app on thermostats reporting away mode
+- Emergency heat switch on systems reporting both emergency heat capability and availability
 - Intelligent handling of thermostat updates for ultra-fast response times
 - Sensors for status, temperatures, airflow, demand, etc. for all connected equipment
 - Outdoor and indoor air quality sensors (if reported by your system)
@@ -29,6 +31,11 @@ A custom component for Home Assistant to integrate with Daikin One+ smart HVAC s
 <img src="docs/dashboard.png" width="350" alt="dashboard example">
 
 Dashboard source can be found [here](docs/dashboard.yaml) if you'd like you use it as a starting point for your own dashboard.
+
+Emergency heat is now a separate switch rather than the `emergency_heat` climate
+preset. Update any automations that use that preset to control the switch instead.
+Selecting `away` or `none` only changes Daikin's native away flag; the thermostat
+manages its configured setback temperatures and schedule.
 
 ## Todo
 

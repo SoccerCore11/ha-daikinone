@@ -103,19 +103,14 @@ class DaikinOneEntity[D: DaikinDevice](Entity):
         # pause entity updates
         self._updates_paused = True
 
-        # execute change operation
-        await operation()
-
-        # execute state update optimistically
-        optimistic_update(self._device)
-        self.update_entity_attributes()
-        self.async_write_ha_state()
-
-        # wait for remote state to be updated
-        await self._wait_for_updated_value(check)
-
-        # resume entity updates
-        self._updates_paused = False
+        try:
+            await operation()
+            optimistic_update(self._device)
+            self.update_entity_attributes()
+            self.async_write_ha_state()
+            await self._wait_for_updated_value(check)
+        finally:
+            self._updates_paused = False
 
         # full entity update to make sure everything is in sync
         await self.async_update(no_throttle=True)
